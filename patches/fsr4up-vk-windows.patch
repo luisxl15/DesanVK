@@ -1,0 +1,68 @@
+diff --git a/src/fsr4up.cpp b/src/fsr4up.cpp
+index f7d442f..b30420b 100644
+--- a/src/fsr4up.cpp
++++ b/src/fsr4up.cpp
+@@ -46,13 +46,35 @@
+ #include <string>
+ #include <vector>
+ 
++#if defined(_WIN32)
++// Windows port (NBA): the loader is vulkan-1.dll; AMD's family and revision are not read (D3DKMT), so outside the
++// table's PCI device the INT8 network is FSR4-i8 unless FSR4UP_INT8 picks one.
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#define RTLD_NOW 0
++#define RTLD_NOLOAD 1
++static void* dlopen(const char*, int flags) {
++    HMODULE m = GetModuleHandleW(L"vulkan-1.dll");
++    if (!m && !(flags & RTLD_NOLOAD)) m = LoadLibraryW(L"vulkan-1.dll");
++    return (void*)m;
++}
++static void* dlsym(void* lib, const char* name) { return (void*)GetProcAddress((HMODULE)lib, name); }
++#else
+ #include <dlfcn.h>
+ #include <fcntl.h>
+ #include <sys/ioctl.h>
+ #include <unistd.h>
++#endif
+ 
+ // (AMD's header marks the entry points __declspec(dllexport): here that is default visibility, with everything else hidden)
++#if !defined(_WIN32)
+ #define __declspec(x) __attribute__((visibility("default")))
++#endif
+ #include "ffx/api/include/ffx_api.h"
+ #include "ffx/api/include/ffx_api_types.h"
+ #include "ffx/api/include/vk/ffx_api_vk.h"
+@@ -605,7 +627,9 @@ struct AmdgpuInfoRequest {
+     uint32_t args[4];
+ };
+ static_assert(sizeof(AmdgpuInfoRequest) == 32);
++#if !defined(_WIN32)
+ constexpr unsigned long AMDGPU_INFO_IOCTL = _IOW('d', 0x40 + 0x05, AmdgpuInfoRequest);
++#endif
+ constexpr uint32_t AMDGPU_INFO_DEV_INFO_QUERY = 0x16;
+ 
+ GpuId gpu_id(VkPhysicalDevice phys) {
+@@ -619,6 +643,9 @@ GpuId gpu_id(VkPhysicalDevice phys) {
+     l->properties2(phys, &p);
+     id.vendor = p.properties.vendorID, id.device = p.properties.deviceID;
+     if (id.vendor != 0x1002 || !drm || !pd.hasRender) return id;
++#if defined(_WIN32)
++    return id;
++#else
+     char path[64];
+     snprintf(path, sizeof path, "/dev/dri/renderD%lld", (long long)pd.renderMinor);
+     const int fd = open(path, O_RDWR | O_CLOEXEC);
+@@ -629,6 +656,7 @@ GpuId gpu_id(VkPhysicalDevice phys) {
+     if (ioctl(fd, AMDGPU_INFO_IOCTL, &q) == 0 && info[0] == id.device) id.known = true, id.revision = info[2], id.family = info[4];
+     close(fd);
+     return id;
++#endif
+ }
+ 
+ /// AMD's choice among its INT8 networks, as its DLL makes it (each provider's IsSupported, in the order its providers are

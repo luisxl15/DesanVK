@@ -1,0 +1,14 @@
+# game data, code and shaders generated from it, third-party SDKs and builds
+/out/
+/build/
+/sdk/
+/example/*/game/
+/example/*/generated/
+/thirdparty/vendor/
+/thirdparty/fsr4up-vk/
+shader_cache.cpp
+desanvk.ini
+*.xex
+*.iso
+*.pdb
+__pycache__/

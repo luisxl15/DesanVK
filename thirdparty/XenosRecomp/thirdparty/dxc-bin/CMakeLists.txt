@@ -1,0 +1,13 @@
+# dxc (executable, library and headers) comes from the installed Vulkan SDK; none of it is in this repository.
+project(dxc-bin NONE)
+set(DXC_SDK "$ENV{VULKAN_SDK}" CACHE PATH "Vulkan SDK root")
+find_path(DXC_INCLUDE dxcapi.h HINTS "${DXC_SDK}/Include/dxc" "${DXC_SDK}/include/dxc" REQUIRED)
+find_library(DXC_LIB dxcompiler HINTS "${DXC_SDK}/Lib" "${DXC_SDK}/lib" REQUIRED)
+add_library(Microsoft::DirectXShaderCompiler SHARED IMPORTED GLOBAL)
+target_include_directories(Microsoft::DirectXShaderCompiler INTERFACE "${DXC_INCLUDE}")
+if (WIN32)
+  find_file(DXC_DLL dxcompiler.dll HINTS "${DXC_SDK}/Bin" REQUIRED)
+  set_target_properties(Microsoft::DirectXShaderCompiler PROPERTIES IMPORTED_LOCATION "${DXC_DLL}" IMPORTED_IMPLIB "${DXC_LIB}")
+else ()
+  set_property(TARGET Microsoft::DirectXShaderCompiler PROPERTY IMPORTED_LOCATION "${DXC_LIB}")
+endif ()
